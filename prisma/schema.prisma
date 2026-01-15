@@ -1,14 +1,70 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum CheckInType {
+  VUI_CHOI
+  AN_UONG
+}
+
+enum CheckInStatus {
+  DANG_HOAT_DONG
+  TAM_NGUNG_HOAT_DONG
+  DUNG_HOAT_DONG
+}
+
+model User {
+  id        String    @id @default(uuid())
+  username  String    @unique
+  email     String    @unique
+  password  String
+  avatarUrl String?
+  refreshToken String?
+  checkIns  CheckIn[]
+  comments  Comment[]
+  createdAt DateTime  @default(now())
+}
+
+model CheckIn {
+  id        String   @id @default(uuid())
+  caption   String?
+  imageUrls String[] // Lưu mảng URL ảnh từ Cloudinary/S3
+
+  // Tọa độ cơ bản để Prisma truy vấn nhanh (cho FE)
+  lat Float
+  lng Float
+
+  // PostGIS Location Column (Unsupported by Prisma, managed via SQL)
+  // Field này giúp Prisma biết sự tồn tại của column này và không cố xóa nó đi
+  location Unsupported("geometry(Point, 4326)")?
+
+  // Quan hệ
+  userId   String
+  user     User      @relation(fields: [userId], references: [id])
+  comments Comment[]
+
+  createdAt DateTime @default(now())
+  likeCount Int      @default(0)
+  type      CheckInType?
+  status    CheckInStatus?
+
+  // Định nghĩa Index GIST để Prisma biết và không cố xóa nó
+  @@index([location], name: "checkin_location_idx", type: Gist)
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  checkInId String
+  checkIn   CheckIn  @relation(fields: [checkInId], references: [id])
+  createdAt DateTime @default(now())
 }
